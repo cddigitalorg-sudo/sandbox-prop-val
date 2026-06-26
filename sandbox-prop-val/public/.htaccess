@@ -1,0 +1,77 @@
+# =============================================================================
+# .htaccess — app.domain.com (static React SPA, Apache hosting)
+# Place this file in the web root alongside the built /dist contents
+# (index.html, /assets, etc.) after running `npm run build`.
+# Requires mod_rewrite, mod_headers, mod_deflate, mod_expires (typical on
+# shared/cPanel Apache hosting).
+# =============================================================================
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  # Force HTTPS
+  RewriteCond %{HTTPS} off
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+  # Optional: force the canonical host (uncomment and edit if you need to
+  # redirect a bare domain.com to app.domain.com, or vice versa)
+  # RewriteCond %{HTTP_HOST} !^app\.domain\.com$ [NC]
+  # RewriteRule ^ https://app.domain.com%{REQUEST_URI} [L,R=301]
+
+  # Don't rewrite requests for files or directories that actually exist
+  # (JS/CSS/image assets, favicon, etc.)
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^ - [L]
+
+  # Everything else is a client-side route handled by React Router —
+  # send it to index.html so deep links like /admin/submissions/42 work
+  # on refresh.
+  RewriteRule ^ index.html [L]
+</IfModule>
+
+# -----------------------------------------------------------------------------
+# Security headers
+# -----------------------------------------------------------------------------
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "geolocation=(), microphone=(), camera=()"
+  # Adjust connect-src/img-src to match your API domain and any third-party
+  # services you enable (Google Places, reCAPTCHA, Google Fonts, etc.)
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' https://www.gstatic.com https://www.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://api.domain.com; frame-src https://www.google.com;"
+</IfModule>
+
+# Never let the browser cache index.html itself — we always want the latest
+# build's references picked up after a deploy.
+<IfModule mod_headers.c>
+  <FilesMatch "^index\.html$">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+  </FilesMatch>
+</IfModule>
+
+# -----------------------------------------------------------------------------
+# Long-lived caching for hashed, immutable build assets (Vite fingerprints
+# filenames in /assets, so this is safe).
+# -----------------------------------------------------------------------------
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType text/css "access plus 1 year"
+  ExpiresByType application/javascript "access plus 1 year"
+  ExpiresByType image/png "access plus 1 year"
+  ExpiresByType image/jpeg "access plus 1 year"
+  ExpiresByType image/svg+xml "access plus 1 year"
+  ExpiresByType font/woff2 "access plus 1 year"
+</IfModule>
+
+# -----------------------------------------------------------------------------
+# Compression
+# -----------------------------------------------------------------------------
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css application/javascript text/javascript application/json image/svg+xml
+</IfModule>
+
+# Block directory listing
+Options -Indexes
